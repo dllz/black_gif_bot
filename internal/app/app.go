@@ -111,11 +111,6 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 		}
 	}
 
-	if strings.HasPrefix(strings.ToLower(q.Query), DebugPrefix) {
-		a.debugQuery(ctx, q)
-		return
-	}
-
 	req := inline.Parse(q.Query)
 	empty := req.Text == ""
 	cur := inline.ParseOffset(q.Offset, empty)
@@ -124,7 +119,7 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 		kq.CustomerID = inline.CustomerID(a.opt.CustomerIDSalt, q.From.ID)
 	}
 
-	results, next, err := a.fetch(ctx, req.Kind, cur, kq)
+	results, next, err := a.fetch(ctx, req.Kind, cur, kq, req.Still)
 	if err != nil && ctx.Err() != nil {
 		a.log.Debug("inline query superseded", "kind", req.Kind)
 		return
@@ -150,7 +145,10 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 	}
 	if _, err := a.tg.AnswerInlineQuery(ctx, params); err != nil {
 		a.log.Warn("answer inline query", "err", err)
+		return
 	}
+	// No query text: what users search stays out of the logs.
+	a.log.Debug("inline query", "kind", req.Kind, "offset", q.Offset, "results", len(params.Results), "next", params.NextOffset)
 }
 
 // debounce waits out a.opt.Debounce, giving up when a newer query from the same user arrives.
@@ -186,12 +184,12 @@ func (a *App) debounce(ctx context.Context, user int64) (context.Context, func()
 }
 
 // fetch loads one page. For an empty query it walks the user's recents first, then trending.
-func (a *App) fetch(ctx context.Context, kind klipy.Kind, cur inline.Cursor, q klipy.Query) ([]models.InlineQueryResult, string, error) {
+func (a *App) fetch(ctx context.Context, kind klipy.Kind, cur inline.Cursor, q klipy.Query, still bool) ([]models.InlineQueryResult, string, error) {
 	if cur.Source == inline.SourceRecent {
 		page, err := a.klipy.Recent(ctx, kind, q)
 		if err != nil {
 			a.log.Debug("recents failed, showing trending", "err", err)
-		} else if res := a.ids.Results(kind, cur.Source, page.Items); len(res) > 0 {
+		} else if res := a.ids.Results(kind, cur.Source, page.Items, still); len(res) > 0 {
 			next := inline.Cursor{Source: inline.SourceTrending, Page: 1}
 			if page.HasNext {
 				next = inline.Cursor{Source: inline.SourceRecent, Page: cur.Page + 1}
@@ -216,7 +214,7 @@ func (a *App) fetch(ctx context.Context, kind klipy.Kind, cur inline.Cursor, q k
 	if page.HasNext && len(page.Items) > 0 {
 		next = inline.Cursor{Source: cur.Source, Page: cur.Page + 1}.String()
 	}
-	return a.ids.Results(kind, cur.Source, page.Items), next, nil
+	return a.ids.Results(kind, cur.Source, page.Items, still), next, nil
 }
 
 // chosen tells KLIPY what was sent, which feeds the user's recents. It never blocks the update loop.

@@ -17,23 +17,38 @@ import (
 // Request is a parsed inline query.
 type Request struct {
 	Kind klipy.Kind
-	Text string // search text without the mode prefix; empty = recents/trending
+	Text string // search text without the prefixes; empty = recents/trending
+	// Still asks for JPEG still thumbnails (":j" prefix). Telegram Web often can't show
+	// animated thumbnails Telegram's servers haven't cached yet.
+	Still bool
 }
 
-// Parse reads the mode prefix: "s cat" = stickers, "c cat" = clips, anything else = GIFs.
-// A bare "s" or "c" opens that mode's trending list.
+// StillPrefix asks for still thumbnails; it goes before the mode, e.g. ":j cat" or ":j s cat".
+const StillPrefix = ":j"
+
+// Parse reads the prefixes: ":j" for still thumbnails, then the mode: "s cat" = stickers,
+// "c cat" = clips, anything else = GIFs. A bare "s" or "c" opens that mode's trending list.
 func Parse(query string) Request {
-	q := strings.Join(strings.Fields(query), " ")
+	fields := strings.Fields(query)
+	var r Request
+	if len(fields) > 0 && strings.EqualFold(fields[0], StillPrefix) {
+		r.Still = true
+		fields = fields[1:]
+	}
+	q := strings.Join(fields, " ")
 	lower := strings.ToLower(q)
 	for prefix, kind := range map[string]klipy.Kind{"s": klipy.Stickers, "c": klipy.Clips} {
 		if lower == prefix {
-			return Request{Kind: kind}
+			r.Kind = kind
+			return r
 		}
 		if strings.HasPrefix(lower, prefix+" ") {
-			return Request{Kind: kind, Text: q[len(prefix)+1:]}
+			r.Kind, r.Text = kind, q[len(prefix)+1:]
+			return r
 		}
 	}
-	return Request{Kind: klipy.GIFs, Text: q}
+	r.Kind, r.Text = klipy.GIFs, q
+	return r
 }
 
 // Source says where a page of results comes from.
@@ -95,8 +110,9 @@ type IDs struct {
 	// Empty means ThumbJPG.
 	Thumbnail string
 	// AnimatedLimit caps the animated thumbnails per page; later results get a JPEG still.
-	// Telegram apps download link thumbnails one by one and give up ("?") after roughly
-	// 15-20 in a row, while JPEG stills always load. 0 means no cap.
+	// Telegram Web shows "?" for an animated thumbnail Telegram's servers haven't cached
+	// yet (the phone apps load it, and cache it for everyone); JPEG stills always load.
+	// 0 means no cap.
 	AnimatedLimit int
 
 	mu    sync.Mutex
@@ -158,7 +174,8 @@ func (ids *IDs) Resolve(id string) (kind klipy.Kind, slug string, ok bool) {
 
 // Results converts KLIPY items to Telegram results. Ads, items without a usable
 // file and repeated ids are left out; the order is otherwise kept as KLIPY sent it.
-func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item) []models.InlineQueryResult {
+// still gives every GIF and sticker a JPEG still thumbnail where KLIPY has one.
+func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item, still bool) []models.InlineQueryResult {
 	out := make([]models.InlineQueryResult, 0, len(items))
 	seen := map[string]bool{}
 	for _, it := range items {
@@ -173,12 +190,12 @@ func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item) []model
 		switch kind {
 		case klipy.GIFs:
 			format := ids.Thumbnail
-			if ids.AnimatedLimit > 0 && len(out) >= ids.AnimatedLimit {
+			if still || (ids.AnimatedLimit > 0 && len(out) >= ids.AnimatedLimit) {
 				format = ThumbJPG
 			}
 			r = gifResult(id, it, format)
 		case klipy.Stickers:
-			r = stickerResult(id, it)
+			r = stickerResult(id, it, still)
 		case klipy.Clips:
 			r = clipResult(id, it)
 		}
@@ -241,10 +258,16 @@ func gifResult(id string, it klipy.Item, thumbFormat string) models.InlineQueryR
 
 // stickerResult sends a sticker as a GIF: Telegram only takes inline stickers by file_id,
 // and getting one would mean re-uploading KLIPY's file, which KLIPY doesn't allow.
-func stickerResult(id string, it klipy.Item) models.InlineQueryResult {
+func stickerResult(id string, it klipy.Item, still bool) models.InlineQueryResult {
 	m, ok := it.Pick(mainSizes, []string{"gif"})
 	if !ok {
 		return nil
+	}
+	if still {
+		if t, ok := it.Pick([]string{"xs", "sm", "md"}, []string{"jpg"}); ok {
+			return &models.InlineQueryResultGif{ID: id, GifURL: m.URL, GifWidth: m.Width, GifHeight: m.Height,
+				ThumbnailURL: t.URL, ThumbnailMimeType: "image/jpeg", Title: it.Title}
+		}
 	}
 	t, ok := it.Pick([]string{"xs", "sm", "md"}, []string{"gif"})
 	if !ok {

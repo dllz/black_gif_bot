@@ -30,6 +30,7 @@ Type @BOT in the message field:
 • @BOT s cat: stickers
 • @BOT c cat: clips
 • @BOT on its own: your recent picks and what's trending
+• @BOT :j cat: still previews, if previews don't load (Telegram Web)
 
 Powered by KLIPY.`, "BOT", username)
 }
@@ -43,6 +44,7 @@ Type <code>@BOT</code> in any chat, then what you're looking for:
 • <code>@BOT s cat</code>: stickers
 • <code>@BOT c cat</code>: clips (with sound)
 • <code>@BOT</code> on its own: your recent picks, then what's trending
+• <code>@BOT :j cat</code>: still previews, if previews don't load (Telegram Web)
 
 Tap a result to send it. I don't need to be in the chat.
 
