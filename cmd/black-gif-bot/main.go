@@ -17,6 +17,7 @@ import (
 	"github.com/dllz/black_gif_bot/internal/app"
 	"github.com/dllz/black_gif_bot/internal/config"
 	"github.com/dllz/black_gif_bot/internal/klipy"
+	"github.com/dllz/black_gif_bot/internal/stats"
 )
 
 func main() {
@@ -67,9 +68,19 @@ func run() error {
 		}
 	}
 
+	var st *stats.Store
+	if cfg.StatsDB != "" {
+		if st, err = stats.Open(cfg.StatsDB); err != nil {
+			log.Warn("stats off: can't open the database", "path", cfg.StatsDB, "err", err)
+			st = nil
+		} else {
+			defer st.Close()
+		}
+	}
+
 	a = app.New(b, kc, app.Options{
 		Username: me.Username, CustomerIDSalt: cfg.CustomerIDSalt, PageSize: cfg.PageSize, Locale: cfg.Locale, Thumbnail: cfg.Thumbnail, AnimatedThumbs: cfg.AnimatedThumbs, CacheTime: cfg.InlineCache,
-		Debounce: cfg.InlineDebounce, Log: log,
+		Debounce: cfg.InlineDebounce, Stats: st, Admins: cfg.AdminIDs, Log: log,
 	})
 
 	pctx, cancel := context.WithTimeout(ctx, 60*time.Second)
@@ -82,7 +93,7 @@ func run() error {
 	}
 
 	log.Info("started", "bot", me.Username, "content_filter", cfg.ContentFilter, "page_size", cfg.PageSize,
-		"inline_cache", cfg.InlineCache, "inline_debounce", cfg.InlineDebounce)
+		"inline_cache", cfg.InlineCache, "inline_debounce", cfg.InlineDebounce, "stats", st != nil, "admins", len(cfg.AdminIDs))
 	b.Start(ctx) // blocks until SIGINT/SIGTERM
 	a.Wait()
 	log.Info("stopped")

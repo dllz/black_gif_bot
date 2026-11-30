@@ -14,6 +14,7 @@ import (
 
 	"github.com/dllz/black_gif_bot/internal/inline"
 	"github.com/dllz/black_gif_bot/internal/klipy"
+	"github.com/dllz/black_gif_bot/internal/stats"
 )
 
 // Klipy is the part of the KLIPY client the bot uses.
@@ -45,7 +46,11 @@ type Options struct {
 	// Debounce waits this long after a user's first-page query before searching; a newer query
 	// from the same user replaces it. 0 searches on every query.
 	Debounce time.Duration
-	Log      *slog.Logger
+	// Stats records anonymous usage; nil records nothing.
+	Stats *stats.Store
+	// Admins may use /stats (Telegram user ids).
+	Admins []int64
+	Log    *slog.Logger
 }
 
 // App holds the handlers' dependencies.
@@ -143,6 +148,7 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 		params.CacheTime, params.DisableCache = 0, true
 		params.Button = &models.InlineQueryResultsButton{Text: "KLIPY is not answering, try again soon", StartParameter: "busy"}
 	}
+	a.recordQuery(q, req, err != nil)
 	if _, err := a.tg.AnswerInlineQuery(ctx, params); err != nil {
 		a.log.Warn("answer inline query", "err", err)
 		return
@@ -224,6 +230,7 @@ func (a *App) chosen(r *models.ChosenInlineResult) {
 		a.log.Debug("chosen result not resolvable", "id", r.ResultID)
 		return
 	}
+	a.record(r.From.ID, stats.Sent(string(kind)))
 	select {
 	case a.shares <- struct{}{}:
 	default:
@@ -257,8 +264,16 @@ func (a *App) message(ctx context.Context, m *models.Message) {
 	}
 	switch strings.ToLower(cmd) {
 	case "/start", "/help":
+	case "/stats":
+		if m.From != nil && a.isAdmin(m.From.ID) {
+			a.sendStats(ctx, m.Chat.ID)
+		}
+		return
 	default:
 		return
+	}
+	if m.From != nil {
+		a.record(m.From.ID, stats.Start)
 	}
 	empty := ""
 	_, err := a.tg.SendMessage(ctx, &bot.SendMessageParams{

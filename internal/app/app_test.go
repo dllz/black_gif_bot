@@ -15,6 +15,7 @@ import (
 
 	"github.com/dllz/black_gif_bot/internal/inline"
 	"github.com/dllz/black_gif_bot/internal/klipy"
+	"github.com/dllz/black_gif_bot/internal/stats"
 )
 
 type call struct {
@@ -192,6 +193,36 @@ func TestStillPrefix(t *testing.T) {
 	}
 	if m := tg.answers[0].Results[0].(*models.InlineQueryResultMpeg4Gif); m.ThumbnailMimeType != "image/jpeg" {
 		t.Fatalf("%+v", m)
+	}
+}
+
+func TestStats(t *testing.T) {
+	a, tg, k := setup()
+	st, err := stats.Open(t.TempDir() + "/stats.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	a.opt.Stats, a.opt.Admins = st, []int64{99}
+	k.pages["search"] = &klipy.Page{Items: []klipy.Item{gif("a")}}
+
+	a.Handle(context.Background(), nil, query("cat", ""))
+	a.Handle(context.Background(), nil, query("cat", "q2"))
+	msg := func(from int64, text string) *models.Update {
+		return &models.Update{Message: &models.Message{Text: text, From: &models.User{ID: from},
+			Chat: models.Chat{ID: from, Type: models.ChatTypePrivate}}}
+	}
+	a.Handle(context.Background(), nil, msg(7, "/stats"))
+	if len(tg.sent) != 0 {
+		t.Fatal("non-admin got stats")
+	}
+	a.Handle(context.Background(), nil, msg(99, "/stats"))
+	if len(tg.sent) != 1 || !strings.Contains(tg.sent[0].Text, "1 total") {
+		t.Fatalf("%+v", tg.sent)
+	}
+	r, _ := st.Report(context.Background(), time.Now())
+	if r.Total[stats.Search("gifs")] != 1 || r.Total[stats.Page] != 1 {
+		t.Fatalf("%+v", r.Total)
 	}
 }
 

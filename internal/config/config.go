@@ -24,6 +24,9 @@ type Config struct {
 	AnimatedThumbs int    // animated thumbnails per page before JPEG stills; 0 = all
 	CustomerIDSalt string // keeps Telegram user ids away from KLIPY; must stay the same between restarts
 
+	StatsDB  string  // SQLite file for usage stats; empty = stats off
+	AdminIDs []int64 // Telegram user ids allowed to use /stats
+
 	PageSize       int           // results per inline page, 8-50
 	InlineCache    time.Duration // how long Telegram may cache an answer
 	InlineDebounce time.Duration // pause in typing before searching; 0 = search every keystroke
@@ -54,6 +57,10 @@ func Load(getenv func(string) string) (Config, error) {
 		CustomerIDSalt: get("CUSTOMER_ID_SALT", ""),
 		BotName:        get("BOT_NAME", ""),
 		ProfilePhoto:   get("PROFILE_PHOTO", ""),
+		StatsDB:        get("STATS_DB", "/config/stats.db"),
+	}
+	if strings.EqualFold(c.StatsDB, "off") {
+		c.StatsDB = ""
 	}
 	var errs []error
 	if c.BotToken == "" {
@@ -94,6 +101,9 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.PageSize, err = strconv.Atoi(get("PAGE_SIZE", "50")); err != nil || c.PageSize < 8 || c.PageSize > 50 {
 		errs = append(errs, errors.New("PAGE_SIZE must be a number from 8 to 50"))
 	}
+	if c.AdminIDs, err = parseIDs(get("ADMIN_IDS", "")); err != nil {
+		errs = append(errs, fmt.Errorf("ADMIN_IDS: %w", err))
+	}
 	if c.ReplaceProfileImg, err = parseBool(get("PROFILE_PHOTO_REPLACE", "false")); err != nil {
 		errs = append(errs, fmt.Errorf("PROFILE_PHOTO_REPLACE: %w", err))
 	}
@@ -114,6 +124,19 @@ func parseMillis(raw string) (time.Duration, error) {
 		return 0, fmt.Errorf("%q is not a whole number of milliseconds", raw)
 	}
 	return time.Duration(v) * time.Millisecond, nil
+}
+
+// parseIDs reads Telegram user ids separated by commas or spaces.
+func parseIDs(raw string) ([]int64, error) {
+	var ids []int64
+	for _, f := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ' ' }) {
+		id, err := strconv.ParseInt(f, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("%q is not a Telegram user id", f)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 func parseBool(raw string) (bool, error) {

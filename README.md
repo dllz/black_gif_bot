@@ -26,6 +26,9 @@ need to be in the chat.
   The KLIPY key is never logged.
 - **Survives KLIPY outages.** If KLIPY is down, the inline query gets an empty answer with a
   "try again soon" button instead of failing.
+- **Usage stats for you.** Users (as salted hashes), searches, sent GIFs and errors per day in a SQLite
+  file (`STATS_DB`, default `/config/stats.db`). Send `/stats` in a private chat with the bot from an
+  id in `ADMIN_IDS`. No search text is stored.
 - **Small.** One static Go binary on distroless, running as non-root, with no volume.
 
 ## Quick start
