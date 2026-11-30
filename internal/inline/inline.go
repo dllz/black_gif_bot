@@ -94,6 +94,10 @@ type IDs struct {
 	// Thumbnail is the thumbnail format for GIF results: ThumbGIF, ThumbJPG or ThumbMP4.
 	// Empty means ThumbJPG.
 	Thumbnail string
+	// AnimatedLimit caps the animated thumbnails per page; later results get a JPEG still.
+	// Telegram apps download link thumbnails one by one and give up ("?") after roughly
+	// 15-20 in a row, while JPEG stills always load. 0 means no cap.
+	AnimatedLimit int
 
 	mu    sync.Mutex
 	slugs map[string]string
@@ -168,7 +172,11 @@ func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item) []model
 		var r models.InlineQueryResult
 		switch kind {
 		case klipy.GIFs:
-			r = gifResult(id, it, ids.Thumbnail)
+			format := ids.Thumbnail
+			if ids.AnimatedLimit > 0 && len(out) >= ids.AnimatedLimit {
+				format = ThumbJPG
+			}
+			r = gifResult(id, it, format)
 		case klipy.Stickers:
 			r = stickerResult(id, it)
 		case klipy.Clips:

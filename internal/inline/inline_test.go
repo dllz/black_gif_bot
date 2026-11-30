@@ -119,7 +119,14 @@ func TestResults(t *testing.T) {
 	if m := ids.Results(klipy.GIFs, SourceSearch, []klipy.Item{gif})[0].(*models.InlineQueryResultMpeg4Gif); m.ThumbnailURL != "xs.jpg" || m.ThumbnailMimeType != "image/jpeg" {
 		t.Fatalf("gif fallback %+v", m)
 	}
-	ids.Thumbnail = ""
+	ids.Thumbnail, ids.AnimatedLimit = ThumbMP4, 1
+	two := []klipy.Item{gif, {Slug: "a2", Type: "gif", Files: gif.Files}}
+	capped := ids.Results(klipy.GIFs, SourceSearch, two)
+	if capped[0].(*models.InlineQueryResultMpeg4Gif).ThumbnailMimeType != "video/mp4" ||
+		capped[1].(*models.InlineQueryResultMpeg4Gif).ThumbnailMimeType != "image/jpeg" {
+		t.Fatal("animated cap not applied")
+	}
+	ids.Thumbnail, ids.AnimatedLimit = "", 0
 	g, ok := got[1].(*models.InlineQueryResultGif)
 	if !ok || g.GifURL != "hd.gif" || g.ThumbnailURL != "sm.jpg" || g.ThumbnailMimeType != "image/jpeg" {
 		t.Fatalf("%+v", got[1])

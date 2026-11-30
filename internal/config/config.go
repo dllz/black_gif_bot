@@ -21,6 +21,7 @@ type Config struct {
 	ContentFilter  string // off, low, medium or high
 	Locale         string // country code for KLIPY (us, gb, de); empty lets KLIPY decide
 	Thumbnail      string // GIF result thumbnails: jpg, gif or mp4
+	AnimatedThumbs int    // animated thumbnails per page before JPEG stills; 0 = all
 	CustomerIDSalt string // keeps Telegram user ids away from KLIPY; must stay the same between restarts
 
 	PageSize    int           // results per inline page, 8-50
@@ -77,6 +78,9 @@ func Load(getenv func(string) string) (Config, error) {
 		errs = append(errs, fmt.Errorf("THUMBNAIL: %q must be jpg, gif or mp4", c.Thumbnail))
 	}
 	var err error
+	if c.AnimatedThumbs, err = strconv.Atoi(get("ANIMATED_THUMBS", "18")); err != nil || c.AnimatedThumbs < 0 {
+		errs = append(errs, errors.New("ANIMATED_THUMBS must be a whole number (0 = no limit)"))
+	}
 	if c.KlipyTimeout, err = parseSeconds(get("KLIPY_TIMEOUT_SECONDS", "5")); err != nil {
 		errs = append(errs, fmt.Errorf("KLIPY_TIMEOUT_SECONDS: %w", err))
 	}

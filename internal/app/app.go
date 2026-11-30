@@ -39,8 +39,10 @@ type Options struct {
 	// Telegram only gives the user's language, which KLIPY doesn't accept here.
 	Locale    string
 	Thumbnail string // GIF result thumbnails: jpg, gif or mp4
-	CacheTime time.Duration
-	Log       *slog.Logger
+	// AnimatedThumbs caps animated thumbnails per page; the rest are JPEG stills. 0 = no cap.
+	AnimatedThumbs int
+	CacheTime      time.Duration
+	Log            *slog.Logger
 }
 
 // App holds the handlers' dependencies.
@@ -65,6 +67,7 @@ func New(tg Telegram, k Klipy, opt Options) *App {
 	}
 	ids := inline.NewIDs(10000)
 	ids.Thumbnail = opt.Thumbnail
+	ids.AnimatedLimit = opt.AnimatedThumbs
 	return &App{tg: tg, klipy: k, opt: opt, ids: ids, log: opt.Log, shares: make(chan struct{}, 32)}
 }
 
