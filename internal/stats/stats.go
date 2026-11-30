@@ -16,7 +16,7 @@ import (
 const (
 	Browse     = "browse" // empty query: recents and trending
 	Page       = "page"   // a next page while scrolling
-	Still      = "still"  // ":j" still previews
+	Still      = "still"  // "j" still previews
 	KlipyError = "klipy_error"
 	Start      = "start" // /start or /help
 )

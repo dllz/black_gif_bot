@@ -41,7 +41,7 @@ func (r *Report) HTML() string {
 	}
 	row("recents/trending", Browse)
 	row("next pages", Page)
-	row(":j stills", Still)
+	row("j stills", Still)
 	fmt.Fprintf(&b, "%-16s %7d %8d\n", "sent", SentTotal(r.Last7), SentTotal(r.Total))
 	for _, k := range kinds {
 		row("  "+k, Sent(k))

@@ -18,20 +18,22 @@ import (
 type Request struct {
 	Kind klipy.Kind
 	Text string // search text without the prefixes; empty = recents/trending
-	// Still asks for JPEG still thumbnails (":j" prefix). Telegram Web often can't show
+	// Still asks for JPEG still thumbnails ("j" prefix). Telegram Web often can't show
 	// animated thumbnails Telegram's servers haven't cached yet.
 	Still bool
 }
 
-// StillPrefix asks for still thumbnails; it goes before the mode, e.g. ":j cat" or ":j s cat".
-const StillPrefix = ":j"
+// StillPrefix asks for still thumbnails; it goes before the mode, e.g. "j cat" or "j s cat".
+// ":j" works too, except in Telegram Web, which takes a ":" for an emoji search and shows no
+// inline results.
+const StillPrefix = "j"
 
-// Parse reads the prefixes: ":j" for still thumbnails, then the mode: "s cat" = stickers,
+// Parse reads the prefixes: "j" for still thumbnails, then the mode: "s cat" = stickers,
 // "c cat" = clips, anything else = GIFs. A bare "s" or "c" opens that mode's trending list.
 func Parse(query string) Request {
 	fields := strings.Fields(query)
 	var r Request
-	if len(fields) > 0 && strings.EqualFold(fields[0], StillPrefix) {
+	if len(fields) > 0 && (strings.EqualFold(fields[0], StillPrefix) || strings.EqualFold(fields[0], ":"+StillPrefix)) {
 		r.Still = true
 		fields = fields[1:]
 	}

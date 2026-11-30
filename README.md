@@ -12,7 +12,7 @@ need to be in the chat.
 | `@yourbot s cat` | stickers |
 | `@yourbot c cat` | clips, with sound |
 | `@yourbot` | your recent picks, then what's trending (`s` or `c` on their own do the same for stickers and clips) |
-| `@yourbot :j cat` | still previews instead of animated ones, for Telegram Web, which often can't show animated previews of new searches (works with `s` too: `:j s cat`) |
+| `@yourbot j cat` | still previews instead of animated ones, for Telegram Web, which often can't show animated previews of new searches (works with `s` too: `j s cat`) |
 
 ## Features
 

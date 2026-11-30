@@ -187,7 +187,7 @@ func TestStillPrefix(t *testing.T) {
 	a, tg, k := setup()
 	k.pages["search"] = &klipy.Page{Items: []klipy.Item{gif("a")}}
 	a.opt.Thumbnail = "gif"
-	a.Handle(context.Background(), nil, query(":j cat", ""))
+	a.Handle(context.Background(), nil, query("j cat", ""))
 	if k.calls[0].q.Text != "cat" {
 		t.Fatalf("%+v", k.calls[0])
 	}

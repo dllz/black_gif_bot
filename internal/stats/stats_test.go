@@ -47,7 +47,7 @@ func TestRecordAndReport(t *testing.T) {
 		t.Fatalf("days %+v", r.Days)
 	}
 	html := r.HTML()
-	for _, want := range []string{"3 total", "2 today", "2026-11-30", ":j stills"} {
+	for _, want := range []string{"3 total", "2 today", "2026-11-30", "j stills"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("report misses %q:\n%s", want, html)
 		}
