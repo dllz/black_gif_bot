@@ -24,8 +24,9 @@ type Config struct {
 	AnimatedThumbs int    // animated thumbnails per page before JPEG stills; 0 = all
 	CustomerIDSalt string // keeps Telegram user ids away from KLIPY; must stay the same between restarts
 
-	PageSize    int           // results per inline page, 8-50
-	InlineCache time.Duration // how long Telegram may cache an answer
+	PageSize       int           // results per inline page, 8-50
+	InlineCache    time.Duration // how long Telegram may cache an answer
+	InlineDebounce time.Duration // pause in typing before searching; 0 = search every keystroke
 
 	// Bot profile, applied on start.
 	BotName           string // empty leaves the name alone
@@ -87,6 +88,9 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.InlineCache, err = parseSeconds(get("INLINE_CACHE_SECONDS", "300")); err != nil {
 		errs = append(errs, fmt.Errorf("INLINE_CACHE_SECONDS: %w", err))
 	}
+	if c.InlineDebounce, err = parseMillis(get("INLINE_DEBOUNCE_MS", "400")); err != nil {
+		errs = append(errs, fmt.Errorf("INLINE_DEBOUNCE_MS: %w", err))
+	}
 	if c.PageSize, err = strconv.Atoi(get("PAGE_SIZE", "50")); err != nil || c.PageSize < 8 || c.PageSize > 50 {
 		errs = append(errs, errors.New("PAGE_SIZE must be a number from 8 to 50"))
 	}
@@ -102,6 +106,14 @@ func parseSeconds(raw string) (time.Duration, error) {
 		return 0, fmt.Errorf("%q is not a whole number of seconds", raw)
 	}
 	return time.Duration(v) * time.Second, nil
+}
+
+func parseMillis(raw string) (time.Duration, error) {
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < 0 {
+		return 0, fmt.Errorf("%q is not a whole number of milliseconds", raw)
+	}
+	return time.Duration(v) * time.Millisecond, nil
 }
 
 func parseBool(raw string) (bool, error) {

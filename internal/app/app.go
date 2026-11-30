@@ -42,7 +42,10 @@ type Options struct {
 	// AnimatedThumbs caps animated thumbnails per page; the rest are JPEG stills. 0 = no cap.
 	AnimatedThumbs int
 	CacheTime      time.Duration
-	Log            *slog.Logger
+	// Debounce waits this long after a user's first-page query before searching; a newer query
+	// from the same user replaces it. 0 searches on every query.
+	Debounce time.Duration
+	Log      *slog.Logger
 }
 
 // App holds the handlers' dependencies.
@@ -55,6 +58,15 @@ type App struct {
 
 	shares chan struct{} // limits concurrent share calls
 	wg     sync.WaitGroup
+
+	mu      sync.Mutex
+	seq     uint64
+	pending map[int64]pendingQuery // user id -> their latest debounced query
+}
+
+type pendingQuery struct {
+	seq    uint64
+	cancel context.CancelFunc
 }
 
 // New creates an App.
@@ -68,7 +80,8 @@ func New(tg Telegram, k Klipy, opt Options) *App {
 	ids := inline.NewIDs(10000)
 	ids.Thumbnail = opt.Thumbnail
 	ids.AnimatedLimit = opt.AnimatedThumbs
-	return &App{tg: tg, klipy: k, opt: opt, ids: ids, log: opt.Log, shares: make(chan struct{}, 32)}
+	return &App{tg: tg, klipy: k, opt: opt, ids: ids, log: opt.Log, shares: make(chan struct{}, 32),
+		pending: map[int64]pendingQuery{}}
 }
 
 // Handle is the bot's default handler.
@@ -87,6 +100,17 @@ func (a *App) Handle(ctx context.Context, _ *bot.Bot, u *models.Update) {
 func (a *App) Wait() { a.wg.Wait() }
 
 func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
+	// Only first pages are typing; scrolling to the next page is answered straight away.
+	if a.opt.Debounce > 0 && q.From != nil && q.Offset == "" {
+		var done func()
+		var ok bool
+		ctx, done, ok = a.debounce(ctx, q.From.ID)
+		defer done()
+		if !ok {
+			return // the user kept typing; Telegram drops the stale query
+		}
+	}
+
 	req := inline.Parse(q.Query)
 	empty := req.Text == ""
 	cur := inline.ParseOffset(q.Offset, empty)
@@ -96,6 +120,10 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 	}
 
 	results, next, err := a.fetch(ctx, req.Kind, cur, kq)
+	if err != nil && ctx.Err() != nil {
+		a.log.Debug("inline query superseded", "kind", req.Kind)
+		return
+	}
 	params := &bot.AnswerInlineQueryParams{
 		InlineQueryID: q.ID,
 		Results:       results,
@@ -117,6 +145,38 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 	}
 	if _, err := a.tg.AnswerInlineQuery(ctx, params); err != nil {
 		a.log.Warn("answer inline query", "err", err)
+	}
+}
+
+// debounce waits out a.opt.Debounce, giving up when a newer query from the same user arrives.
+// The returned context is cancelled by that newer query too, which stops a search already running.
+// done must always be called.
+func (a *App) debounce(ctx context.Context, user int64) (context.Context, func(), bool) {
+	ctx, cancel := context.WithCancel(ctx)
+	a.mu.Lock()
+	a.seq++
+	seq := a.seq
+	if prev, ok := a.pending[user]; ok {
+		prev.cancel()
+	}
+	a.pending[user] = pendingQuery{seq: seq, cancel: cancel}
+	a.mu.Unlock()
+
+	done := func() {
+		cancel()
+		a.mu.Lock()
+		if p, ok := a.pending[user]; ok && p.seq == seq {
+			delete(a.pending, user)
+		}
+		a.mu.Unlock()
+	}
+	t := time.NewTimer(a.opt.Debounce)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return ctx, done, true
+	case <-ctx.Done():
+		return ctx, done, false
 	}
 }
 

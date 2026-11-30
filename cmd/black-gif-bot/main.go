@@ -68,7 +68,8 @@ func run() error {
 	}
 
 	a = app.New(b, kc, app.Options{
-		Username: me.Username, CustomerIDSalt: cfg.CustomerIDSalt, PageSize: cfg.PageSize, Locale: cfg.Locale, Thumbnail: cfg.Thumbnail, AnimatedThumbs: cfg.AnimatedThumbs, CacheTime: cfg.InlineCache, Log: log,
+		Username: me.Username, CustomerIDSalt: cfg.CustomerIDSalt, PageSize: cfg.PageSize, Locale: cfg.Locale, Thumbnail: cfg.Thumbnail, AnimatedThumbs: cfg.AnimatedThumbs, CacheTime: cfg.InlineCache,
+		Debounce: cfg.InlineDebounce, Log: log,
 	})
 
 	pctx, cancel := context.WithTimeout(ctx, 60*time.Second)
@@ -81,7 +82,7 @@ func run() error {
 	}
 
 	log.Info("started", "bot", me.Username, "content_filter", cfg.ContentFilter, "page_size", cfg.PageSize,
-		"inline_cache", cfg.InlineCache)
+		"inline_cache", cfg.InlineCache, "inline_debounce", cfg.InlineDebounce)
 	b.Start(ctx) // blocks until SIGINT/SIGTERM
 	a.Wait()
 	log.Info("stopped")

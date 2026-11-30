@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -57,11 +58,14 @@ func (f *fakeKlipy) Share(_ context.Context, k klipy.Kind, slug, cust, q string)
 }
 
 type fakeTG struct {
+	mu      sync.Mutex
 	answers []*bot.AnswerInlineQueryParams
 	sent    []*bot.SendMessageParams
 }
 
 func (f *fakeTG) AnswerInlineQuery(_ context.Context, p *bot.AnswerInlineQueryParams) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.answers = append(f.answers, p)
 	return true, nil
 }
@@ -85,8 +89,54 @@ func setup() (*App, *fakeTG, *fakeKlipy) {
 }
 
 func query(text, offset string) *models.Update {
-	return &models.Update{InlineQuery: &models.InlineQuery{ID: "q1", Query: text, Offset: offset,
-		From: &models.User{ID: 7, LanguageCode: "en"}}}
+	return userQuery(7, text, offset)
+}
+
+func userQuery(user int64, text, offset string) *models.Update {
+	return &models.Update{InlineQuery: &models.InlineQuery{ID: "q-" + text, Query: text, Offset: offset,
+		From: &models.User{ID: user, LanguageCode: "en"}}}
+}
+
+// typeQueries sends each update in its own goroutine, like the bot library does, gap apart.
+func typeQueries(a *App, gap time.Duration, updates ...*models.Update) {
+	var wg sync.WaitGroup
+	for _, u := range updates {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			a.Handle(context.Background(), nil, u)
+		}()
+		time.Sleep(gap)
+	}
+	wg.Wait()
+}
+
+func TestDebounceKeepsLatest(t *testing.T) {
+	a, tg, k := setup()
+	a.opt.Debounce = 100 * time.Millisecond
+	typeQueries(a, 10*time.Millisecond, query("c", ""), query("ca", ""), query("cat", ""), userQuery(8, "dog", ""))
+	texts := map[string]bool{}
+	for _, c := range k.calls {
+		texts[c.q.Text] = true
+	}
+	if len(k.calls) != 2 || !texts["cat"] || !texts["dog"] {
+		t.Fatalf("searched %+v", k.calls)
+	}
+	if len(tg.answers) != 2 {
+		t.Fatalf("%d answers", len(tg.answers))
+	}
+	if len(a.pending) != 0 {
+		t.Fatalf("pending not cleaned up: %v", a.pending)
+	}
+}
+
+func TestDebounceSkipsNextPage(t *testing.T) {
+	a, tg, k := setup()
+	a.opt.Debounce = time.Hour
+	a.Handle(context.Background(), nil, query("cat", "q2"))
+	if len(k.calls) != 1 || len(tg.answers) != 1 {
+		t.Fatalf("calls %d answers %d", len(k.calls), len(tg.answers))
+	}
 }
 
 func TestSearch(t *testing.T) {
