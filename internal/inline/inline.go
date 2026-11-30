@@ -91,7 +91,8 @@ var kindLetter = map[klipy.Kind]byte{klipy.GIFs: 'g', klipy.Stickers: 's', klipy
 // IDs maps result ids back to KLIPY slugs. Telegram ids are at most 64 bytes, so long
 // slugs get a hashed id, remembered here for the share call when the result is chosen.
 type IDs struct {
-	// Thumbnail is the thumbnail format for GIF results: ThumbJPG (default), ThumbGIF or ThumbMP4.
+	// Thumbnail is the thumbnail format for GIF results: ThumbGIF, ThumbJPG or ThumbMP4.
+	// Empty means ThumbJPG.
 	Thumbnail string
 
 	mu    sync.Mutex

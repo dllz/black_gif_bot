@@ -48,7 +48,7 @@ in [.env.example](.env.example).
 
 | KLIPY | Telegram result | Notes |
 |---|---|---|
-| GIF | `mpeg4_gif` (md MP4). The thumbnail is a JPEG still by default; `THUMBNAIL=gif` or `mp4` gives an animated one, which some Telegram apps show and others don't | Falls back to a GIF file when there's no MP4 |
+| GIF | `mpeg4_gif` (md MP4) with an animated GIF thumbnail (`THUMBNAIL=jpg` for a still, `mp4` for an MP4 one) | Falls back to a GIF file when there's no MP4 |
 | Sticker | `gif` (md GIF) | Telegram only accepts inline stickers it already has a `file_id` for. Getting one means re-uploading KLIPY's file, which KLIPY doesn't allow, so stickers arrive as GIFs. |
 | Clip | `video` (MP4 with sound) | KLIPY has no JPEG still for clips, so the GIF preview is the thumbnail |
 

@@ -48,7 +48,7 @@ func Load(getenv func(string) string) (Config, error) {
 		KlipyBaseURL:   strings.TrimRight(get("KLIPY_BASE_URL", "https://api.klipy.com"), "/"),
 		ContentFilter:  strings.ToLower(get("CONTENT_FILTER", "medium")),
 		Locale:         strings.ToLower(get("KLIPY_LOCALE", "")),
-		Thumbnail:      strings.ToLower(get("THUMBNAIL", "jpg")),
+		Thumbnail:      strings.ToLower(get("THUMBNAIL", "gif")),
 		CustomerIDSalt: get("CUSTOMER_ID_SALT", ""),
 		BotName:        get("BOT_NAME", ""),
 		ProfilePhoto:   get("PROFILE_PHOTO", ""),

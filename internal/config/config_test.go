@@ -14,7 +14,7 @@ func TestLoadDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.KlipyBaseURL != "https://api.klipy.com" || c.ContentFilter != "medium" || c.PageSize != 50 ||
-		c.InlineCache != 300*time.Second || c.KlipyTimeout != 5*time.Second || c.ReplaceProfileImg || c.Thumbnail != "jpg" {
+		c.InlineCache != 300*time.Second || c.KlipyTimeout != 5*time.Second || c.ReplaceProfileImg || c.Thumbnail != "gif" {
 		t.Fatalf("unexpected defaults: %+v", c)
 	}
 }
