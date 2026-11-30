@@ -20,11 +20,11 @@ func TestLoadDefaults(t *testing.T) {
 }
 
 func TestLoadErrors(t *testing.T) {
-	_, err := Load(env(map[string]string{"CONTENT_FILTER": "spicy", "PAGE_SIZE": "100", "PROFILE_PHOTO_REPLACE": "maybe"}))
+	_, err := Load(env(map[string]string{"CONTENT_FILTER": "spicy", "PAGE_SIZE": "100", "PROFILE_PHOTO_REPLACE": "maybe", "KLIPY_LOCALE": "en"}))
 	if err == nil {
 		t.Fatal("want error")
 	}
-	for _, want := range []string{"BOT_TOKEN", "KLIPY_API_KEY", "CUSTOMER_ID_SALT", "CONTENT_FILTER", "PAGE_SIZE", "PROFILE_PHOTO_REPLACE"} {
+	for _, want := range []string{"BOT_TOKEN", "KLIPY_API_KEY", "CUSTOMER_ID_SALT", "CONTENT_FILTER", "PAGE_SIZE", "PROFILE_PHOTO_REPLACE", "KLIPY_LOCALE"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error doesn't mention %s: %v", want, err)
 		}
@@ -33,11 +33,11 @@ func TestLoadErrors(t *testing.T) {
 
 func TestLoadTrimsURLs(t *testing.T) {
 	c, err := Load(env(map[string]string{"BOT_TOKEN": "t", "KLIPY_API_KEY": "k", "CUSTOMER_ID_SALT": "s",
-		"KLIPY_BASE_URL": "http://x/", "TELEGRAM_API_URL": "http://bot:8081/", "CONTENT_FILTER": "OFF"}))
+		"KLIPY_BASE_URL": "http://x/", "TELEGRAM_API_URL": "http://bot:8081/", "CONTENT_FILTER": "OFF", "KLIPY_LOCALE": "US"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.KlipyBaseURL != "http://x" || c.TelegramAPIURL != "http://bot:8081" || c.ContentFilter != "off" {
+	if c.KlipyBaseURL != "http://x" || c.TelegramAPIURL != "http://bot:8081" || c.ContentFilter != "off" || c.Locale != "us" {
 		t.Fatalf("%+v", c)
 	}
 }

@@ -86,15 +86,6 @@ func CustomerID(salt string, userID int64) string {
 	return hex.EncodeToString(m.Sum(nil))[:32]
 }
 
-// Locale turns Telegram's language_code ("en", "pt-br") into the two-letter code KLIPY takes.
-func Locale(languageCode string) string {
-	code, _, _ := strings.Cut(strings.ToLower(languageCode), "-")
-	if len(code) != 2 {
-		return ""
-	}
-	return code
-}
-
 var kindLetter = map[klipy.Kind]byte{klipy.GIFs: 'g', klipy.Stickers: 's', klipy.Clips: 'c'}
 
 // IDs maps result ids back to KLIPY slugs. Telegram ids are at most 64 bytes, so long

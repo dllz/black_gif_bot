@@ -53,15 +53,10 @@ func TestOffsets(t *testing.T) {
 	}
 }
 
-func TestCustomerIDAndLocale(t *testing.T) {
+func TestCustomerID(t *testing.T) {
 	a, b := CustomerID("salt", 42), CustomerID("salt", 42)
 	if a != b || len(a) != 32 || a == CustomerID("salt", 43) || a == CustomerID("other", 42) || strings.Contains(a, "42") {
 		t.Fatalf("customer ids: %s %s", a, b)
-	}
-	for in, want := range map[string]string{"en": "en", "pt-br": "pt", "EN": "en", "": "", "yue": ""} {
-		if got := Locale(in); got != want {
-			t.Errorf("Locale(%q) = %q", in, got)
-		}
 	}
 }
 

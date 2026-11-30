@@ -35,8 +35,11 @@ type Options struct {
 	Username       string // the bot's @username, without @
 	CustomerIDSalt string
 	PageSize       int
-	CacheTime      time.Duration
-	Log            *slog.Logger
+	// Locale is a country code (us, gb, de) sent to KLIPY with every search; empty lets KLIPY decide.
+	// Telegram only gives the user's language, which KLIPY doesn't accept here.
+	Locale    string
+	CacheTime time.Duration
+	Log       *slog.Logger
 }
 
 // App holds the handlers' dependencies.
@@ -81,10 +84,9 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 	req := inline.Parse(q.Query)
 	empty := req.Text == ""
 	cur := inline.ParseOffset(q.Offset, empty)
-	kq := klipy.Query{Text: req.Text, Page: cur.Page, PerPage: a.opt.PageSize}
+	kq := klipy.Query{Text: req.Text, Page: cur.Page, PerPage: a.opt.PageSize, Locale: a.opt.Locale}
 	if q.From != nil {
 		kq.CustomerID = inline.CustomerID(a.opt.CustomerIDSalt, q.From.ID)
-		kq.Locale = inline.Locale(q.From.LanguageCode)
 	}
 
 	results, next, err := a.fetch(ctx, req.Kind, cur, kq)

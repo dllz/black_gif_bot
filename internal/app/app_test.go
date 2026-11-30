@@ -79,7 +79,7 @@ func gif(slug string) klipy.Item {
 func setup() (*App, *fakeTG, *fakeKlipy) {
 	tg := &fakeTG{}
 	k := &fakeKlipy{pages: map[string]*klipy.Page{}, shared: make(chan [4]string, 4)}
-	a := New(tg, k, Options{Username: "testbot", CustomerIDSalt: "salt", PageSize: 30, CacheTime: 300e9,
+	a := New(tg, k, Options{Username: "testbot", CustomerIDSalt: "salt", PageSize: 30, Locale: "us", CacheTime: 300e9,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return a, tg, k
 }
@@ -95,7 +95,7 @@ func TestSearch(t *testing.T) {
 	a.Handle(context.Background(), nil, query("s cat", "q2"))
 	c := k.calls[0]
 	if c.method != "search" || c.kind != klipy.Stickers || c.q.Text != "cat" || c.q.Page != 2 || c.q.PerPage != 30 ||
-		c.q.Locale != "en" || c.q.CustomerID != inline.CustomerID("salt", 7) {
+		c.q.Locale != "us" || c.q.CustomerID != inline.CustomerID("salt", 7) {
 		t.Fatalf("%+v", c)
 	}
 	ans := tg.answers[0]

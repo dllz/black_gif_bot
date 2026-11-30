@@ -19,6 +19,7 @@ type Config struct {
 	KlipyBaseURL   string
 	KlipyTimeout   time.Duration
 	ContentFilter  string // off, low, medium or high
+	Locale         string // country code for KLIPY (us, gb, de); empty lets KLIPY decide
 	CustomerIDSalt string // keeps Telegram user ids away from KLIPY; must stay the same between restarts
 
 	PageSize    int           // results per inline page, 8-50
@@ -45,6 +46,7 @@ func Load(getenv func(string) string) (Config, error) {
 		KlipyAPIKey:    get("KLIPY_API_KEY", ""),
 		KlipyBaseURL:   strings.TrimRight(get("KLIPY_BASE_URL", "https://api.klipy.com"), "/"),
 		ContentFilter:  strings.ToLower(get("CONTENT_FILTER", "medium")),
+		Locale:         strings.ToLower(get("KLIPY_LOCALE", "")),
 		CustomerIDSalt: get("CUSTOMER_ID_SALT", ""),
 		BotName:        get("BOT_NAME", ""),
 		ProfilePhoto:   get("PROFILE_PHOTO", ""),
@@ -63,6 +65,9 @@ func Load(getenv func(string) string) (Config, error) {
 	case "off", "low", "medium", "high":
 	default:
 		errs = append(errs, fmt.Errorf("CONTENT_FILTER: %q must be off, low, medium or high", c.ContentFilter))
+	}
+	if c.Locale != "" && (len(c.Locale) != 2 || c.Locale == "en") {
+		errs = append(errs, fmt.Errorf("KLIPY_LOCALE: %q must be a two-letter country code like us, gb or de", c.Locale))
 	}
 	var err error
 	if c.KlipyTimeout, err = parseSeconds(get("KLIPY_TIMEOUT_SECONDS", "5")); err != nil {
