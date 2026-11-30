@@ -130,6 +130,41 @@ func TestDebounceKeepsLatest(t *testing.T) {
 	}
 }
 
+func TestDebugQuery(t *testing.T) {
+	a, tg, k := setup()
+	big := gif("big")
+	big.Files["xs"]["gif"] = klipy.Media{URL: "https://x/big.gif", Size: 300 << 10}
+	small := gif("small")
+	small.Files["xs"]["gif"] = klipy.Media{URL: "https://x/small.gif?a=1", Size: 2 << 10}
+	k.pages["search"] = &klipy.Page{Items: []klipy.Item{big, small}}
+
+	a.Handle(context.Background(), nil, query("dbg:tiny cats", ""))
+	ans := tg.answers[0]
+	if len(ans.Results) != 8 || ans.CacheTime != 0 || !ans.IsPersonal || k.calls[0].q.Text != "cats" {
+		t.Fatalf("%+v", ans)
+	}
+	ids := map[string]bool{}
+	for _, r := range ans.Results {
+		m := r.(*models.InlineQueryResultMpeg4Gif)
+		if !strings.HasPrefix(m.ThumbnailURL, "https://x/small.gif?a=1&dbg=") || m.ThumbnailMimeType != "image/gif" {
+			t.Fatalf("%+v", m)
+		}
+		ids[m.ID+m.ThumbnailURL] = true
+	}
+	if len(ids) != 8 {
+		t.Fatal("results not unique")
+	}
+
+	a.Handle(context.Background(), nil, query("dbg:ids cats", ""))
+	if m := tg.answers[1].Results[0].(*models.InlineQueryResultMpeg4Gif); m.ThumbnailURL != "https://x/big.gif" {
+		t.Fatalf("%+v", m)
+	}
+	a.Handle(context.Background(), nil, query("dbg:nope cats", ""))
+	if tg.answers[2].Button == nil || len(tg.answers[2].Results) != 0 {
+		t.Fatalf("%+v", tg.answers[2])
+	}
+}
+
 func TestDebounceSkipsNextPage(t *testing.T) {
 	a, tg, k := setup()
 	a.opt.Debounce = time.Hour

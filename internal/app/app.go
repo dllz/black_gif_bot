@@ -111,6 +111,11 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 		}
 	}
 
+	if strings.HasPrefix(strings.ToLower(q.Query), DebugPrefix) {
+		a.debugQuery(ctx, q)
+		return
+	}
+
 	req := inline.Parse(q.Query)
 	empty := req.Text == ""
 	cur := inline.ParseOffset(q.Offset, empty)
