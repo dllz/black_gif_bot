@@ -1,0 +1,81 @@
+# black_gif_bot
+
+An open-source inline Telegram bot for GIFs, stickers and clips, like @gif, powered by
+[KLIPY](https://klipy.com).
+
+Type the bot's username in any chat, then a search. Tap a result to send it. The bot doesn't
+need to be in the chat.
+
+| You type | You get |
+|---|---|
+| `@yourbot cat` | GIFs |
+| `@yourbot s cat` | stickers |
+| `@yourbot c cat` | clips, with sound |
+| `@yourbot` | your recent picks, then what's trending (`s` or `c` on their own do the same for stickers and clips) |
+
+## Features
+
+- **GIFs, stickers and clips** from KLIPY, 50 per page, loading more as you scroll.
+- **Recents.** An empty query shows what you sent before. KLIPY keeps the history, so the bot has no database.
+- **Sets itself up.** On start, the bot uses Bot API 10.5 `setMySettings` to turn on inline mode, set the
+  placeholder and turn on inline feedback. It also sets its About text, description, commands and,
+  if you give it one, its profile photo. Only values that differ are changed. You only need @BotFather
+  to create the bot.
+- **Private.** Telegram user ids are HMAC-hashed with `CUSTOMER_ID_SALT` before they reach KLIPY.
+  The KLIPY key is never logged.
+- **Survives KLIPY outages.** If KLIPY is down, the inline query gets an empty answer with a
+  "try again soon" button instead of failing.
+- **Small.** One static Go binary on distroless, running as non-root, with no volume.
+
+## Quick start
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and copy the token.
+2. Get a KLIPY API key from the [Partner Panel](https://partner.klipy.com) (API Keys).
+3. Run it:
+
+```sh
+docker run -d --name black-gif-bot --restart unless-stopped \
+  -e BOT_TOKEN=123456:ABC... \
+  -e KLIPY_API_KEY=... \
+  -e CUSTOMER_ID_SALT="$(openssl rand -hex 32)" \
+  stubbornrobot/black-gif-bot:latest
+```
+
+Keep the salt you generated. If it changes, everyone's recents start over. All settings are
+in [.env.example](.env.example).
+
+## How results are sent
+
+| KLIPY | Telegram result | Notes |
+|---|---|---|
+| GIF | `mpeg4_gif` (md MP4, with an animated xs thumbnail) | Falls back to a GIF file when there's no MP4 |
+| Sticker | `gif` (md GIF) | Telegram only accepts inline stickers it already has a `file_id` for. Getting one means re-uploading KLIPY's file, which KLIPY doesn't allow, so stickers arrive as GIFs. |
+| Clip | `video` (MP4 with sound) | KLIPY has no JPEG still for clips, so the GIF preview is the thumbnail |
+
+When someone sends a result, the bot reports it to KLIPY's share trigger, which feeds that
+person's recents. Ads that KLIPY mixes into results are skipped because Telegram can't show them.
+Turn ads off for your key in the Partner Panel.
+
+## KLIPY terms
+
+KLIPY's [integration requirements](https://docs.klipy.com/integration-requirements) expect API calls
+to come from the end user's device and ask partners with server-side setups (which every Telegram bot
+has) to get approval first. Before you run this bot in public, email developers@klipy.com and get a
+production key. Your own key's terms apply to your deployment.
+
+## Development
+
+```sh
+cp .env.example .env   # fill it in
+set -a; . ./.env; set +a
+go run ./cmd/black-gif-bot
+go test -race ./...
+```
+
+CI runs gofmt, vet and tests. It builds the image on pull requests. Pushes to `main` and `v*` tags
+publish `linux/amd64` images to Docker Hub. This needs a GitHub environment called `build` with the
+variable `DOCKER_USERNAME` and the secret `DOCKER_PAT`.
+
+## License
+
+[AGPL-3.0](LICENSE). Not affiliated with KLIPY or Telegram.

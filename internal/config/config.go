@@ -1,0 +1,97 @@
+// Package config reads the bot's settings from environment variables.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config holds every setting. BotToken, KlipyAPIKey and CustomerIDSalt are required.
+type Config struct {
+	BotToken       string
+	TelegramAPIURL string
+	LogLevel       string
+
+	KlipyAPIKey    string
+	KlipyBaseURL   string
+	KlipyTimeout   time.Duration
+	ContentFilter  string // off, low, medium or high
+	CustomerIDSalt string // keeps Telegram user ids away from KLIPY; must stay the same between restarts
+
+	PageSize    int           // results per inline page, 8-50
+	InlineCache time.Duration // how long Telegram may cache an answer
+
+	// Bot profile, applied on start.
+	BotName           string // empty leaves the name alone
+	ProfilePhoto      string // path to a .jpg (static) or .mp4 (animated) profile photo; empty skips
+	ReplaceProfileImg bool   // upload ProfilePhoto even when the bot already has a photo
+}
+
+// Load builds a Config from getenv (usually os.Getenv).
+func Load(getenv func(string) string) (Config, error) {
+	get := func(key, def string) string {
+		if v := strings.TrimSpace(getenv(key)); v != "" {
+			return v
+		}
+		return def
+	}
+	c := Config{
+		BotToken:       get("BOT_TOKEN", ""),
+		TelegramAPIURL: strings.TrimRight(get("TELEGRAM_API_URL", ""), "/"),
+		LogLevel:       strings.ToUpper(get("LOG_LEVEL", "INFO")),
+		KlipyAPIKey:    get("KLIPY_API_KEY", ""),
+		KlipyBaseURL:   strings.TrimRight(get("KLIPY_BASE_URL", "https://api.klipy.com"), "/"),
+		ContentFilter:  strings.ToLower(get("CONTENT_FILTER", "medium")),
+		CustomerIDSalt: get("CUSTOMER_ID_SALT", ""),
+		BotName:        get("BOT_NAME", ""),
+		ProfilePhoto:   get("PROFILE_PHOTO", ""),
+	}
+	var errs []error
+	if c.BotToken == "" {
+		errs = append(errs, errors.New("BOT_TOKEN is required"))
+	}
+	if c.KlipyAPIKey == "" {
+		errs = append(errs, errors.New("KLIPY_API_KEY is required (create one at https://partner.klipy.com)"))
+	}
+	if c.CustomerIDSalt == "" {
+		errs = append(errs, errors.New("CUSTOMER_ID_SALT is required: any long random string, kept the same between restarts"))
+	}
+	switch c.ContentFilter {
+	case "off", "low", "medium", "high":
+	default:
+		errs = append(errs, fmt.Errorf("CONTENT_FILTER: %q must be off, low, medium or high", c.ContentFilter))
+	}
+	var err error
+	if c.KlipyTimeout, err = parseSeconds(get("KLIPY_TIMEOUT_SECONDS", "5")); err != nil {
+		errs = append(errs, fmt.Errorf("KLIPY_TIMEOUT_SECONDS: %w", err))
+	}
+	if c.InlineCache, err = parseSeconds(get("INLINE_CACHE_SECONDS", "300")); err != nil {
+		errs = append(errs, fmt.Errorf("INLINE_CACHE_SECONDS: %w", err))
+	}
+	if c.PageSize, err = strconv.Atoi(get("PAGE_SIZE", "50")); err != nil || c.PageSize < 8 || c.PageSize > 50 {
+		errs = append(errs, errors.New("PAGE_SIZE must be a number from 8 to 50"))
+	}
+	if c.ReplaceProfileImg, err = parseBool(get("PROFILE_PHOTO_REPLACE", "false")); err != nil {
+		errs = append(errs, fmt.Errorf("PROFILE_PHOTO_REPLACE: %w", err))
+	}
+	return c, errors.Join(errs...)
+}
+
+func parseSeconds(raw string) (time.Duration, error) {
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < 0 {
+		return 0, fmt.Errorf("%q is not a whole number of seconds", raw)
+	}
+	return time.Duration(v) * time.Second, nil
+}
+
+func parseBool(raw string) (bool, error) {
+	v, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("%q is not true or false", raw)
+	}
+	return v, nil
+}
