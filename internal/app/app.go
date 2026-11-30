@@ -38,6 +38,7 @@ type Options struct {
 	// Locale is a country code (us, gb, de) sent to KLIPY with every search; empty lets KLIPY decide.
 	// Telegram only gives the user's language, which KLIPY doesn't accept here.
 	Locale    string
+	Thumbnail string // GIF result thumbnails: jpg, gif or mp4
 	CacheTime time.Duration
 	Log       *slog.Logger
 }
@@ -62,7 +63,9 @@ func New(tg Telegram, k Klipy, opt Options) *App {
 	if opt.PageSize == 0 {
 		opt.PageSize = 50
 	}
-	return &App{tg: tg, klipy: k, opt: opt, ids: inline.NewIDs(10000), log: opt.Log, shares: make(chan struct{}, 32)}
+	ids := inline.NewIDs(10000)
+	ids.Thumbnail = opt.Thumbnail
+	return &App{tg: tg, klipy: k, opt: opt, ids: ids, log: opt.Log, shares: make(chan struct{}, 32)}
 }
 
 // Handle is the bot's default handler.

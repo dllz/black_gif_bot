@@ -91,6 +91,9 @@ var kindLetter = map[klipy.Kind]byte{klipy.GIFs: 'g', klipy.Stickers: 's', klipy
 // IDs maps result ids back to KLIPY slugs. Telegram ids are at most 64 bytes, so long
 // slugs get a hashed id, remembered here for the share call when the result is chosen.
 type IDs struct {
+	// Thumbnail is the thumbnail format for GIF results: ThumbJPG (default), ThumbGIF or ThumbMP4.
+	Thumbnail string
+
 	mu    sync.Mutex
 	slugs map[string]string
 	order []string
@@ -164,7 +167,7 @@ func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item) []model
 		var r models.InlineQueryResult
 		switch kind {
 		case klipy.GIFs:
-			r = gifResult(id, it)
+			r = gifResult(id, it, ids.Thumbnail)
 		case klipy.Stickers:
 			r = stickerResult(id, it)
 		case klipy.Clips:
@@ -178,25 +181,41 @@ func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item) []model
 	return out
 }
 
-var (
-	mainSizes  = []string{"md", "hd", "sm"}
-	thumbSizes = []string{"sm", "xs", "md"}
+var mainSizes = []string{"md", "hd", "sm"}
+
+// Thumbnail formats for GIF results. Telegram takes a JPEG still, an animated GIF or an MP4
+// as the thumbnail, and clients differ in which they animate in the results grid.
+const (
+	ThumbJPG = "jpg" // first frame; every client shows it
+	ThumbGIF = "gif" // animated GIF (KLIPY's xs, ~65 KB)
+	ThumbMP4 = "mp4" // animated MP4; showed as grey tiles in some clients
 )
 
-// thumb picks a still JPEG thumbnail, which every Telegram client can draw. Animated
-// MP4 thumbnails showed as empty grey tiles in some clients.
-func thumb(it klipy.Item) (url, mime string) {
-	if m, ok := it.Pick(thumbSizes, []string{"jpg"}); ok {
-		return m.URL, "image/jpeg"
-	}
-	if m, ok := it.Pick(thumbSizes, []string{"gif"}); ok {
-		return m.URL, "image/gif"
+var thumbChoices = map[string]struct {
+	sizes []string
+	mime  string
+}{
+	ThumbJPG: {[]string{"sm", "xs", "md"}, "image/jpeg"},
+	ThumbGIF: {[]string{"xs", "sm"}, "image/gif"},
+	ThumbMP4: {[]string{"sm", "xs"}, "video/mp4"},
+}
+
+// thumb picks the thumbnail in the wanted format, falling back to a JPEG still.
+func thumb(it klipy.Item, format string) (url, mime string) {
+	for _, f := range []string{format, ThumbJPG} {
+		c, ok := thumbChoices[f]
+		if !ok {
+			continue
+		}
+		if m, ok := it.Pick(c.sizes, []string{f}); ok {
+			return m.URL, c.mime
+		}
 	}
 	return "", ""
 }
 
-func gifResult(id string, it klipy.Item) models.InlineQueryResult {
-	turl, tmime := thumb(it)
+func gifResult(id string, it klipy.Item, thumbFormat string) models.InlineQueryResult {
+	turl, tmime := thumb(it, thumbFormat)
 	if turl == "" {
 		return nil
 	}
@@ -218,7 +237,7 @@ func stickerResult(id string, it klipy.Item) models.InlineQueryResult {
 	if !ok {
 		return nil
 	}
-	t, ok := it.Pick(thumbSizes, []string{"gif"})
+	t, ok := it.Pick([]string{"xs", "sm", "md"}, []string{"gif"})
 	if !ok {
 		t = m
 	}

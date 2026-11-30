@@ -14,17 +14,17 @@ func TestLoadDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.KlipyBaseURL != "https://api.klipy.com" || c.ContentFilter != "medium" || c.PageSize != 50 ||
-		c.InlineCache != 300*time.Second || c.KlipyTimeout != 5*time.Second || c.ReplaceProfileImg {
+		c.InlineCache != 300*time.Second || c.KlipyTimeout != 5*time.Second || c.ReplaceProfileImg || c.Thumbnail != "jpg" {
 		t.Fatalf("unexpected defaults: %+v", c)
 	}
 }
 
 func TestLoadErrors(t *testing.T) {
-	_, err := Load(env(map[string]string{"CONTENT_FILTER": "spicy", "PAGE_SIZE": "100", "PROFILE_PHOTO_REPLACE": "maybe", "KLIPY_LOCALE": "en"}))
+	_, err := Load(env(map[string]string{"CONTENT_FILTER": "spicy", "PAGE_SIZE": "100", "PROFILE_PHOTO_REPLACE": "maybe", "KLIPY_LOCALE": "en", "THUMBNAIL": "webp"}))
 	if err == nil {
 		t.Fatal("want error")
 	}
-	for _, want := range []string{"BOT_TOKEN", "KLIPY_API_KEY", "CUSTOMER_ID_SALT", "CONTENT_FILTER", "PAGE_SIZE", "PROFILE_PHOTO_REPLACE", "KLIPY_LOCALE"} {
+	for _, want := range []string{"BOT_TOKEN", "KLIPY_API_KEY", "CUSTOMER_ID_SALT", "CONTENT_FILTER", "PAGE_SIZE", "PROFILE_PHOTO_REPLACE", "KLIPY_LOCALE", "THUMBNAIL"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error doesn't mention %s: %v", want, err)
 		}

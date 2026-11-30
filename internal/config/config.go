@@ -20,6 +20,7 @@ type Config struct {
 	KlipyTimeout   time.Duration
 	ContentFilter  string // off, low, medium or high
 	Locale         string // country code for KLIPY (us, gb, de); empty lets KLIPY decide
+	Thumbnail      string // GIF result thumbnails: jpg, gif or mp4
 	CustomerIDSalt string // keeps Telegram user ids away from KLIPY; must stay the same between restarts
 
 	PageSize    int           // results per inline page, 8-50
@@ -47,6 +48,7 @@ func Load(getenv func(string) string) (Config, error) {
 		KlipyBaseURL:   strings.TrimRight(get("KLIPY_BASE_URL", "https://api.klipy.com"), "/"),
 		ContentFilter:  strings.ToLower(get("CONTENT_FILTER", "medium")),
 		Locale:         strings.ToLower(get("KLIPY_LOCALE", "")),
+		Thumbnail:      strings.ToLower(get("THUMBNAIL", "jpg")),
 		CustomerIDSalt: get("CUSTOMER_ID_SALT", ""),
 		BotName:        get("BOT_NAME", ""),
 		ProfilePhoto:   get("PROFILE_PHOTO", ""),
@@ -68,6 +70,11 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if c.Locale != "" && (len(c.Locale) != 2 || c.Locale == "en") {
 		errs = append(errs, fmt.Errorf("KLIPY_LOCALE: %q must be a two-letter country code like us, gb or de", c.Locale))
+	}
+	switch c.Thumbnail {
+	case "jpg", "gif", "mp4":
+	default:
+		errs = append(errs, fmt.Errorf("THUMBNAIL: %q must be jpg, gif or mp4", c.Thumbnail))
 	}
 	var err error
 	if c.KlipyTimeout, err = parseSeconds(get("KLIPY_TIMEOUT_SECONDS", "5")); err != nil {

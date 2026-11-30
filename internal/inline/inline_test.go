@@ -111,6 +111,15 @@ func TestResults(t *testing.T) {
 	if !ok || m.Mpeg4URL != "md.mp4" || m.ThumbnailURL != "xs.jpg" || m.ThumbnailMimeType != "image/jpeg" || m.ID != "gq:a" {
 		t.Fatalf("%+v", got[0])
 	}
+	ids.Thumbnail = ThumbMP4
+	if m := ids.Results(klipy.GIFs, SourceSearch, []klipy.Item{gif})[0].(*models.InlineQueryResultMpeg4Gif); m.ThumbnailURL != "xs.mp4" || m.ThumbnailMimeType != "video/mp4" {
+		t.Fatalf("mp4 thumb %+v", m)
+	}
+	ids.Thumbnail = ThumbGIF // gif has no GIF thumbnail file: falls back to the JPEG
+	if m := ids.Results(klipy.GIFs, SourceSearch, []klipy.Item{gif})[0].(*models.InlineQueryResultMpeg4Gif); m.ThumbnailURL != "xs.jpg" || m.ThumbnailMimeType != "image/jpeg" {
+		t.Fatalf("gif fallback %+v", m)
+	}
+	ids.Thumbnail = ""
 	g, ok := got[1].(*models.InlineQueryResultGif)
 	if !ok || g.GifURL != "hd.gif" || g.ThumbnailURL != "sm.jpg" || g.ThumbnailMimeType != "image/jpeg" {
 		t.Fatalf("%+v", got[1])

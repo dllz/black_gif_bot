@@ -68,7 +68,7 @@ func run() error {
 	}
 
 	a = app.New(b, kc, app.Options{
-		Username: me.Username, CustomerIDSalt: cfg.CustomerIDSalt, PageSize: cfg.PageSize, Locale: cfg.Locale, CacheTime: cfg.InlineCache, Log: log,
+		Username: me.Username, CustomerIDSalt: cfg.CustomerIDSalt, PageSize: cfg.PageSize, Locale: cfg.Locale, Thumbnail: cfg.Thumbnail, CacheTime: cfg.InlineCache, Log: log,
 	})
 
 	pctx, cancel := context.WithTimeout(ctx, 60*time.Second)
