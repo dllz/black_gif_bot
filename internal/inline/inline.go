@@ -189,19 +189,17 @@ func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item) []model
 
 var (
 	mainSizes  = []string{"md", "hd", "sm"}
-	thumbSizes = []string{"xs", "sm", "md"}
+	thumbSizes = []string{"sm", "xs", "md"}
 )
 
-// thumb picks an animated thumbnail when there is one, else a still.
+// thumb picks a still JPEG thumbnail, which every Telegram client can draw. Animated
+// MP4 thumbnails showed as empty grey tiles in some clients.
 func thumb(it klipy.Item) (url, mime string) {
-	if m, ok := it.Pick(thumbSizes, []string{"mp4"}); ok {
-		return m.URL, "video/mp4"
+	if m, ok := it.Pick(thumbSizes, []string{"jpg"}); ok {
+		return m.URL, "image/jpeg"
 	}
 	if m, ok := it.Pick(thumbSizes, []string{"gif"}); ok {
 		return m.URL, "image/gif"
-	}
-	if m, ok := it.Pick(thumbSizes, []string{"jpg"}); ok {
-		return m.URL, "image/jpeg"
 	}
 	return "", ""
 }

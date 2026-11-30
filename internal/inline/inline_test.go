@@ -101,7 +101,7 @@ func TestResults(t *testing.T) {
 	ids := NewIDs(10)
 	gif := klipy.Item{Slug: "a", Title: "A", Type: "gif", Files: map[string]map[string]klipy.Media{
 		"md": {"mp4": media("md.mp4"), "gif": media("md.gif")},
-		"xs": {"mp4": media("xs.mp4")},
+		"xs": {"mp4": media("xs.mp4"), "jpg": media("xs.jpg")},
 	}}
 	gifOnly := klipy.Item{Slug: "b", Type: "gif", Files: map[string]map[string]klipy.Media{
 		"hd": {"gif": media("hd.gif")}, "sm": {"jpg": media("sm.jpg")},
@@ -113,7 +113,7 @@ func TestResults(t *testing.T) {
 		t.Fatalf("want 2 results, got %d", len(got))
 	}
 	m, ok := got[0].(*models.InlineQueryResultMpeg4Gif)
-	if !ok || m.Mpeg4URL != "md.mp4" || m.ThumbnailURL != "xs.mp4" || m.ThumbnailMimeType != "video/mp4" || m.ID != "gq:a" {
+	if !ok || m.Mpeg4URL != "md.mp4" || m.ThumbnailURL != "xs.jpg" || m.ThumbnailMimeType != "image/jpeg" || m.ID != "gq:a" {
 		t.Fatalf("%+v", got[0])
 	}
 	g, ok := got[1].(*models.InlineQueryResultGif)
