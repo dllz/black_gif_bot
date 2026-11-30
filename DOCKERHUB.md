@@ -2,7 +2,7 @@
 
 **An open-source inline Telegram bot for GIFs, stickers and clips, like @gif, powered by [KLIPY](https://klipy.com).**
 
-Type `@yourbot cat` in any chat for GIFs, `@yourbot s cat` for stickers, `@yourbot c cat` for clips, or just `@yourbot` for your recents and what's trending.
+Type `@yourbot cat` in any chat for GIFs, `@yourbot .s cat` for stickers, `@yourbot .c cat` for clips, `@yourbot .t` for what's trending, or just `@yourbot` for your recents. `.j cat` gives still previews for Telegram Web.
 
 Source, issues and docs: **https://github.com/dllz/black_gif_bot**
 

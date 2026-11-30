@@ -118,13 +118,13 @@ func (a *App) inlineQuery(ctx context.Context, q *models.InlineQuery) {
 
 	req := inline.Parse(q.Query)
 	empty := req.Text == ""
-	cur := inline.ParseOffset(q.Offset, empty)
+	cur := inline.ParseOffset(q.Offset, req.Start())
 	kq := klipy.Query{Text: req.Text, Page: cur.Page, PerPage: a.opt.PageSize, Locale: a.opt.Locale}
 	if q.From != nil {
 		kq.CustomerID = inline.CustomerID(a.opt.CustomerIDSalt, q.From.ID)
 	}
 
-	results, next, err := a.fetch(ctx, req.Kind, cur, kq, req.Still)
+	results, next, err := a.fetch(ctx, req.Kind, cur, kq, req.Thumb)
 	if err != nil && ctx.Err() != nil {
 		a.log.Debug("inline query superseded", "kind", req.Kind)
 		return
@@ -190,12 +190,12 @@ func (a *App) debounce(ctx context.Context, user int64) (context.Context, func()
 }
 
 // fetch loads one page. For an empty query it walks the user's recents first, then trending.
-func (a *App) fetch(ctx context.Context, kind klipy.Kind, cur inline.Cursor, q klipy.Query, still bool) ([]models.InlineQueryResult, string, error) {
+func (a *App) fetch(ctx context.Context, kind klipy.Kind, cur inline.Cursor, q klipy.Query, thumb string) ([]models.InlineQueryResult, string, error) {
 	if cur.Source == inline.SourceRecent {
 		page, err := a.klipy.Recent(ctx, kind, q)
 		if err != nil {
 			a.log.Debug("recents failed, showing trending", "err", err)
-		} else if res := a.ids.Results(kind, cur.Source, page.Items, still); len(res) > 0 {
+		} else if res := a.ids.Results(kind, cur.Source, page.Items, thumb); len(res) > 0 {
 			next := inline.Cursor{Source: inline.SourceTrending, Page: 1}
 			if page.HasNext {
 				next = inline.Cursor{Source: inline.SourceRecent, Page: cur.Page + 1}
@@ -220,7 +220,7 @@ func (a *App) fetch(ctx context.Context, kind klipy.Kind, cur inline.Cursor, q k
 	if page.HasNext && len(page.Items) > 0 {
 		next = inline.Cursor{Source: cur.Source, Page: cur.Page + 1}.String()
 	}
-	return a.ids.Results(kind, cur.Source, page.Items, still), next, nil
+	return a.ids.Results(kind, cur.Source, page.Items, thumb), next, nil
 }
 
 // chosen tells KLIPY what was sent, which feeds the user's recents. It never blocks the update loop.

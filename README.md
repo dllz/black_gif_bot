@@ -9,10 +9,16 @@ need to be in the chat.
 | You type | You get |
 |---|---|
 | `@yourbot cat` | GIFs |
-| `@yourbot s cat` | stickers |
-| `@yourbot c cat` | clips, with sound |
-| `@yourbot` | your recent picks, then what's trending (`s` or `c` on their own do the same for stickers and clips) |
-| `@yourbot j cat` | still previews instead of animated ones, for Telegram Web, which often can't show animated previews of new searches (works with `s` too: `j s cat`) |
+| `@yourbot .s cat` | stickers |
+| `@yourbot .c cat` | clips, with sound |
+| `@yourbot` | your recent picks, then what's trending (`.s` or `.c` on their own do the same for stickers and clips) |
+| `@yourbot .t` | only what's trending (`.s .t`, `.c .t` for stickers and clips) |
+| `@yourbot .j cat` | still previews instead of animated ones, for Telegram Web, which often can't show animated previews of new searches |
+| `@yourbot .g cat` / `.m cat` | animated GIF / MP4 previews, whatever `THUMBNAIL` is set to |
+
+Commands start with a dot, go before the search and can be combined: `.s .j cat`. A search
+without one is always GIFs, so "s club 7" finds GIFs. (`:j` works for `.j` in the apps, but
+Telegram Web shows no results for queries with a colon.)
 
 ## Features
 

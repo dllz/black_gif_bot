@@ -18,6 +18,8 @@ func (a *App) recordQuery(q *models.InlineQuery, req inline.Request, failed bool
 	switch {
 	case q.Offset != "":
 		metrics = append(metrics, stats.Page)
+	case req.Text == "" && req.Trending:
+		metrics = append(metrics, stats.Trending)
 	case req.Text == "":
 		metrics = append(metrics, stats.Browse)
 	default:
@@ -27,8 +29,8 @@ func (a *App) recordQuery(q *models.InlineQuery, req inline.Request, failed bool
 		if q.ChatType != "" {
 			metrics = append(metrics, stats.Chat(q.ChatType))
 		}
-		if req.Still {
-			metrics = append(metrics, stats.Still)
+		if req.Thumb != "" {
+			metrics = append(metrics, stats.Thumb(req.Thumb))
 		}
 	}
 	if failed {

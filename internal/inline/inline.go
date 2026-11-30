@@ -17,40 +17,53 @@ import (
 // Request is a parsed inline query.
 type Request struct {
 	Kind klipy.Kind
-	Text string // search text without the prefixes; empty = recents/trending
-	// Still asks for JPEG still thumbnails ("j" prefix). Telegram Web often can't show
-	// animated thumbnails Telegram's servers haven't cached yet.
-	Still bool
+	Text string // search text without the commands; empty = recents/trending
+	// Thumb overrides the GIF preview format for this query: ThumbJPG (.j), ThumbGIF (.g) or
+	// ThumbMP4 (.m). Empty uses the bot's setting.
+	Thumb string
+	// Trending (.t) skips the user's recents on an empty query.
+	Trending bool
 }
 
-// StillPrefix asks for still thumbnails; it goes before the mode, e.g. "j cat" or "j s cat".
-// ":j" works too, except in Telegram Web, which takes a ":" for an emoji search and shows no
-// inline results.
-const StillPrefix = "j"
+// Commands start with "." and go before the search, in any order: ".s cat", ".c .j cat", ".s .t".
+// ":j" works for ".j" too, except in Telegram Web, which takes a ":" for an emoji search and
+// shows no inline results.
+var commands = map[string]func(*Request){
+	".s": func(r *Request) { r.Kind = klipy.Stickers },
+	".c": func(r *Request) { r.Kind = klipy.Clips },
+	".j": func(r *Request) { r.Thumb = ThumbJPG },
+	":j": func(r *Request) { r.Thumb = ThumbJPG },
+	".g": func(r *Request) { r.Thumb = ThumbGIF },
+	".m": func(r *Request) { r.Thumb = ThumbMP4 },
+	".t": func(r *Request) { r.Trending = true },
+}
 
-// Parse reads the prefixes: "j" for still thumbnails, then the mode: "s cat" = stickers,
-// "c cat" = clips, anything else = GIFs. A bare "s" or "c" opens that mode's trending list.
+// Parse reads the leading commands; the rest is the search. Without .s or .c it searches GIFs.
 func Parse(query string) Request {
+	r := Request{Kind: klipy.GIFs}
 	fields := strings.Fields(query)
-	var r Request
-	if len(fields) > 0 && (strings.EqualFold(fields[0], StillPrefix) || strings.EqualFold(fields[0], ":"+StillPrefix)) {
-		r.Still = true
+	for len(fields) > 0 {
+		apply, ok := commands[strings.ToLower(fields[0])]
+		if !ok {
+			break
+		}
+		apply(&r)
 		fields = fields[1:]
 	}
-	q := strings.Join(fields, " ")
-	lower := strings.ToLower(q)
-	for prefix, kind := range map[string]klipy.Kind{"s": klipy.Stickers, "c": klipy.Clips} {
-		if lower == prefix {
-			r.Kind = kind
-			return r
-		}
-		if strings.HasPrefix(lower, prefix+" ") {
-			r.Kind, r.Text = kind, q[len(prefix)+1:]
-			return r
-		}
-	}
-	r.Kind, r.Text = klipy.GIFs, q
+	r.Text = strings.Join(fields, " ")
 	return r
+}
+
+// Start is where the results begin: the search, or for an empty query the user's recents
+// (then trending), or trending straight away with .t.
+func (r Request) Start() Source {
+	switch {
+	case r.Text != "":
+		return SourceSearch
+	case r.Trending:
+		return SourceTrending
+	}
+	return SourceRecent
 }
 
 // Source says where a page of results comes from.
@@ -72,26 +85,23 @@ type Cursor struct {
 // String encodes the cursor for next_offset, e.g. "t2".
 func (c Cursor) String() string { return string(c.Source) + strconv.Itoa(c.Page) }
 
-// ParseOffset decodes Telegram's offset. Empty or unreadable offsets start at page 1:
-// recents for an empty query, search otherwise.
-func ParseOffset(offset string, empty bool) Cursor {
-	start := Cursor{Source: SourceSearch, Page: 1}
-	if empty {
-		start.Source = SourceRecent
-	}
+// ParseOffset decodes Telegram's offset for a query starting at start (see Request.Start).
+// Empty, unreadable or mismatched offsets give page 1 of start.
+func ParseOffset(offset string, start Source) Cursor {
+	first := Cursor{Source: start, Page: 1}
 	if len(offset) < 2 {
-		return start
+		return first
 	}
 	src := Source(offset[0])
 	page, err := strconv.Atoi(offset[1:])
 	if err != nil || page < 1 {
-		return start
+		return first
 	}
 	switch {
-	case empty && (src == SourceRecent || src == SourceTrending):
-	case !empty && src == SourceSearch:
+	case src == start:
+	case start == SourceRecent && src == SourceTrending: // recents run out into trending
 	default:
-		return start
+		return first
 	}
 	return Cursor{Source: src, Page: page}
 }
@@ -176,8 +186,8 @@ func (ids *IDs) Resolve(id string) (kind klipy.Kind, slug string, ok bool) {
 
 // Results converts KLIPY items to Telegram results. Ads, items without a usable
 // file and repeated ids are left out; the order is otherwise kept as KLIPY sent it.
-// still gives every GIF and sticker a JPEG still thumbnail where KLIPY has one.
-func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item, still bool) []models.InlineQueryResult {
+// thumb overrides the GIF preview format (Request.Thumb); ThumbJPG also gives stickers a still.
+func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item, thumb string) []models.InlineQueryResult {
 	out := make([]models.InlineQueryResult, 0, len(items))
 	seen := map[string]bool{}
 	for _, it := range items {
@@ -191,13 +201,16 @@ func (ids *IDs) Results(kind klipy.Kind, src Source, items []klipy.Item, still b
 		var r models.InlineQueryResult
 		switch kind {
 		case klipy.GIFs:
-			format := ids.Thumbnail
-			if still || (ids.AnimatedLimit > 0 && len(out) >= ids.AnimatedLimit) {
-				format = ThumbJPG
+			format := thumb
+			if format == "" {
+				format = ids.Thumbnail
+				if ids.AnimatedLimit > 0 && len(out) >= ids.AnimatedLimit {
+					format = ThumbJPG
+				}
 			}
 			r = gifResult(id, it, format)
 		case klipy.Stickers:
-			r = stickerResult(id, it, still)
+			r = stickerResult(id, it, thumb == ThumbJPG)
 		case klipy.Clips:
 			r = clipResult(id, it)
 		}

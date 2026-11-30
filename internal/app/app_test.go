@@ -143,7 +143,7 @@ func TestDebounceSkipsNextPage(t *testing.T) {
 func TestSearch(t *testing.T) {
 	a, tg, k := setup()
 	k.pages["search"] = &klipy.Page{Items: []klipy.Item{gif("a"), gif("b")}, HasNext: true}
-	a.Handle(context.Background(), nil, query("s cat", "q2"))
+	a.Handle(context.Background(), nil, query(".s cat", "q2"))
 	c := k.calls[0]
 	if c.method != "search" || c.kind != klipy.Stickers || c.q.Text != "cat" || c.q.Page != 2 || c.q.PerPage != 30 ||
 		c.q.Locale != "us" || c.q.CustomerID != inline.CustomerID("salt", 7) {
@@ -187,7 +187,7 @@ func TestStillPrefix(t *testing.T) {
 	a, tg, k := setup()
 	k.pages["search"] = &klipy.Page{Items: []klipy.Item{gif("a")}}
 	a.opt.Thumbnail = "gif"
-	a.Handle(context.Background(), nil, query("j cat", ""))
+	a.Handle(context.Background(), nil, query(".j cat", ""))
 	if k.calls[0].q.Text != "cat" {
 		t.Fatalf("%+v", k.calls[0])
 	}
@@ -226,6 +226,20 @@ func TestStats(t *testing.T) {
 	}
 }
 
+func TestTrendingOnly(t *testing.T) {
+	a, tg, k := setup()
+	k.pages["recent"] = &klipy.Page{Items: []klipy.Item{gif("r")}}
+	k.pages["trending"] = &klipy.Page{Items: []klipy.Item{gif("t")}, HasNext: true}
+	a.Handle(context.Background(), nil, query(".t", ""))
+	if len(k.calls) != 1 || k.calls[0].method != "trending" || tg.answers[0].NextOffset != "t2" {
+		t.Fatalf("%+v %+v", k.calls, tg.answers[0])
+	}
+	a.Handle(context.Background(), nil, query(".t", "t2"))
+	if k.calls[1].method != "trending" || k.calls[1].q.Page != 2 {
+		t.Fatalf("%+v", k.calls[1])
+	}
+}
+
 func TestKlipyDown(t *testing.T) {
 	a, tg, k := setup()
 	k.err = errors.New("boom")
@@ -239,7 +253,7 @@ func TestKlipyDown(t *testing.T) {
 func TestChosenShares(t *testing.T) {
 	a, _, k := setup()
 	a.Handle(context.Background(), nil, &models.Update{ChosenInlineResult: &models.ChosenInlineResult{
-		ResultID: "cq:spider", From: models.User{ID: 7}, Query: "c spider man"}})
+		ResultID: "cq:spider", From: models.User{ID: 7}, Query: ".c spider man"}})
 	got := <-k.shared
 	a.Wait()
 	if got != [4]string{"clips", "spider", inline.CustomerID("salt", 7), "spider man"} {
@@ -257,7 +271,7 @@ func TestHelp(t *testing.T) {
 	a.Handle(context.Background(), nil, msg("/help@otherbot", models.ChatTypePrivate))
 	a.Handle(context.Background(), nil, msg("/start", models.ChatTypeGroup))
 	a.Handle(context.Background(), nil, msg("hello", models.ChatTypePrivate))
-	if len(tg.sent) != 2 || !strings.Contains(tg.sent[0].Text, "@testbot s cat") {
+	if len(tg.sent) != 2 || !strings.Contains(tg.sent[0].Text, "@testbot .s cat") {
 		t.Fatalf("%d sent", len(tg.sent))
 	}
 }

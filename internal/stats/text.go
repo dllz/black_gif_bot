@@ -39,9 +39,12 @@ func (r *Report) HTML() string {
 	for _, k := range kinds {
 		row("  "+k, Search(k))
 	}
-	row("recents/trending", Browse)
+	row("recents+trending", Browse)
+	row(".t trending", Trending)
 	row("next pages", Page)
-	row("j stills", Still)
+	row(".j stills", Thumb("jpg"))
+	row(".g gif previews", Thumb("gif"))
+	row(".m mp4 previews", Thumb("mp4"))
 	fmt.Fprintf(&b, "%-16s %7d %8d\n", "sent", SentTotal(r.Last7), SentTotal(r.Total))
 	for _, k := range kinds {
 		row("  "+k, Sent(k))

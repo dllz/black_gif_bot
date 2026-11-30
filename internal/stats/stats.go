@@ -14,12 +14,15 @@ import (
 
 // Metric names. Searches and browses count first pages only; later pages count as Page.
 const (
-	Browse     = "browse" // empty query: recents and trending
-	Page       = "page"   // a next page while scrolling
-	Still      = "still"  // "j" still previews
+	Browse     = "browse"   // empty query: recents, then trending
+	Trending   = "trending" // .t on its own: trending only
+	Page       = "page"     // a next page while scrolling
 	KlipyError = "klipy_error"
 	Start      = "start" // /start or /help
 )
+
+// Thumb is the metric for a preview override: jpg (.j), gif (.g) or mp4 (.m).
+func Thumb(format string) string { return "thumb." + format }
 
 // Search is the metric for a first-page search of a kind (gifs, stickers, clips).
 func Search(kind string) string { return "search." + kind }

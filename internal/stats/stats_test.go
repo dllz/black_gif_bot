@@ -27,7 +27,7 @@ func TestRecordAndReport(t *testing.T) {
 	}
 	rec(ancient, "a", Search("gifs"))
 	rec(old, "b", Search("gifs"), Chat("group"))
-	rec(now, "a", Search("stickers"), Still)
+	rec(now, "a", Search("stickers"), Thumb("jpg"))
 	rec(now, "a", Page)
 	rec(now, "c", Sent("gifs"))
 	rec(now, "", KlipyError)
@@ -39,7 +39,7 @@ func TestRecordAndReport(t *testing.T) {
 	if r.Users != 3 || r.New7 != 1 || r.ActiveToday != 2 || r.Active7 != 2 || r.Active30 != 3 {
 		t.Fatalf("users %+v", r)
 	}
-	if Searches(r.Total) != 3 || Searches(r.Last7) != 1 || r.Last7[Still] != 1 || r.Total[Chat("group")] != 1 ||
+	if Searches(r.Total) != 3 || Searches(r.Last7) != 1 || r.Last7[Thumb("jpg")] != 1 || r.Total[Chat("group")] != 1 ||
 		SentTotal(r.Last7) != 1 || r.Last7[KlipyError] != 1 || r.Last7[Page] != 1 {
 		t.Fatalf("counts %+v %+v", r.Last7, r.Total)
 	}
@@ -47,7 +47,7 @@ func TestRecordAndReport(t *testing.T) {
 		t.Fatalf("days %+v", r.Days)
 	}
 	html := r.HTML()
-	for _, want := range []string{"3 total", "2 today", "2026-11-30", "j stills"} {
+	for _, want := range []string{"3 total", "2 today", "2026-11-30", ".j stills"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("report misses %q:\n%s", want, html)
 		}
