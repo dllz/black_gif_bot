@@ -35,7 +35,7 @@ Telegram Web shows no results for queries with a colon.)
 - **Usage stats for you.** Users (as salted hashes), searches, sent GIFs and errors per day in a SQLite
   file (`STATS_DB`, default `/config/stats.db`). Send `/stats` in a private chat with the bot from an
   id in `ADMIN_IDS`. No search text is stored.
-- **Small.** One static Go binary on distroless, running as non-root, with no volume.
+- **Small.** One static Go binary on distroless, running as non-root, with one optional volume (`/config`) for the stats file.
 
 ## Quick start
 
@@ -48,9 +48,11 @@ docker run -d --name black-gif-bot --restart unless-stopped \
   -e BOT_TOKEN=123456:ABC... \
   -e KLIPY_API_KEY=... \
   -e CUSTOMER_ID_SALT="$(openssl rand -hex 32)" \
+  -v black-gif-bot:/config \
   stubbornrobot/black-gif-bot:latest
 ```
 
+The `-v` volume holds the stats file; drop it (or set `STATS_DB=off`) if you don't want stats.
 Keep the salt you generated. If it changes, everyone's recents start over. All settings are
 in [.env.example](.env.example).
 
